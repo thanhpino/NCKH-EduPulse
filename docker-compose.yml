@@ -109,6 +109,8 @@ services:
       - PORT=3002
       - REDIS_URL=redis://redis-gateway:6379
       - MOCK_BACKEND_URL=http://mock-backend:3010
+      - CAPACITY_ADVISOR_URL=http://capacity-advisor:3004
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-edupulse-internal-dev-secret}
       - BATCH_SIZE=${GATEWAY_BATCH_SIZE:-50}
       - PENDING_ENTRY_TTL=${GATEWAY_PENDING_ENTRY_TTL:-180}
       - ACTIVE_TTL=${GATEWAY_ACTIVE_TTL:-180}
@@ -159,6 +161,10 @@ services:
       - DATABASE_URL=postgres://advisor:advisor_pass@postgres-advisor:5432/edupulse_advisor
       - GATEWAY_URL=http://traffic-gateway:3002
       - PROBE_ENGINE_URL=http://probe-engine:3003
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-edupulse-internal-dev-secret}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
+      - GROQ_FALLBACK_MODEL=${GROQ_FALLBACK_MODEL:-openai/gpt-oss-20b}
     depends_on:
       - postgres-advisor
       - traffic-gateway

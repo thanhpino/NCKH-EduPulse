@@ -4,6 +4,7 @@ const chipGenerator = require('./chipGenerator');
 const templateRenderer = require('./templateRenderer');
 const { createGuardrails } = require('./guardrails');
 const intentRouter = require('./intentRouter');
+const { createGroqAdvisorClient } = require('./groqClient');
 
 const VALID_INTENT_CODES = new Set([
     'ANALYZE_RETAKE_AND_BLOCKERS',
@@ -41,6 +42,15 @@ function inferIntentCodeFromMessage(message) {
 function createStudyAdvisorRouter(options = {}) {
     const router = express.Router();
     const guardrails = options.guardrails || createGuardrails();
+    const groqClient = options.groqClient || createGroqAdvisorClient(options.groqOptions);
+
+    // GET /api/study-advisor/status (Circuit Breaker & Active Model Status)
+    router.get('/status', (req, res) => {
+        res.json({
+            status: 'ok',
+            circuit: groqClient.getCircuitStatus(),
+        });
+    });
 
     // GET /api/study-advisor/summary (0 LLM)
     router.get('/summary', async (req, res) => {
@@ -166,10 +176,14 @@ function createStudyAdvisorRouter(options = {}) {
             // Valid IN_SCOPE_ACADEMIC message resets off-topic streak
             guardrails.resetStreak(studentId);
 
-            // Phase 4 hook (Groq Inference + Tools) or Phase 3 Deterministic Template Fallback
+            const studentName = String(
+                req.headers['x-student-name'] || req.body?.studentName || 'bạn'
+            ).trim();
+
             if (typeof options.inScopeHandler === 'function') {
                 const aiResult = await options.inScopeHandler({
                     studentId,
+                    studentName,
                     message: validation.message,
                     bundle,
                     chips,
@@ -177,21 +191,14 @@ function createStudyAdvisorRouter(options = {}) {
                 return res.json(aiResult);
             }
 
-            const inferred = inferIntentCodeFromMessage(validation.message);
-            const fallbackReply = templateRenderer.renderIntentReply({
-                intentCode: inferred.intentCode,
-                params: inferred.params,
+            const aiResult = await groqClient.handleInScopeChat({
+                studentId,
+                studentName,
+                message: validation.message,
                 bundle,
+                chips,
             });
-
-            return res.json({
-                intentCategory: 'IN_SCOPE_ACADEMIC',
-                reply: fallbackReply.reply,
-                isFallback: true,
-                inputLockedSeconds: 0,
-                chips: fallbackReply.chips,
-                proposedActions: fallbackReply.proposedActions,
-            });
+            return res.json(aiResult);
         } catch (err) {
             console.error(' [STUDY-ADVISOR] /chat error:', err.message);
             res.status(500).json({ error: 'Failed to process chat message', details: err.message });

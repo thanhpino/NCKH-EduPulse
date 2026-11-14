@@ -133,6 +133,32 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
+// 0.8. Study Advisor Proxy -> Capacity Advisor (:3004)
+app.use('/api/study-advisor', async (req, res) => {
+    try {
+        const targetUrl = `${config.CAPACITY_ADVISOR_URL}/api/study-advisor${req.url}`;
+        const headers = { 'Content-Type': 'application/json' };
+        if (req.headers['x-student-id']) headers['x-student-id'] = req.headers['x-student-id'];
+        if (req.headers['x-student-name']) headers['x-student-name'] = req.headers['x-student-name'];
+
+        const fetchOptions = {
+            method: req.method,
+            headers,
+            signal: AbortSignal.timeout(6000),
+        };
+        if (req.method !== 'GET' && req.method !== 'HEAD' && req.body) {
+            fetchOptions.body = JSON.stringify(req.body);
+        }
+
+        const response = await fetch(targetUrl, fetchOptions);
+        const data = await response.json();
+        res.status(response.status).json(data);
+    } catch (err) {
+        logger.error('Error proxying study-advisor to capacity-advisor:', err.message);
+        res.status(502).json({ error: 'Study advisor service temporarily unavailable' });
+    }
+});
+
 // 1. Join Queue — Enqueue student for a course
 app.post('/api/queue/join', fallback.requireRedis, async (req, res) => {
     if (!queue) {

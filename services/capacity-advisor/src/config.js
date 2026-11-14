@@ -18,4 +18,11 @@ module.exports = {
     INTERNAL_SERVICE_SECRET: process.env.INTERNAL_SERVICE_SECRET || 'edupulse-internal-dev-secret',
     ADVISOR_USE_FIXTURES: process.env.ADVISOR_USE_FIXTURES === 'true',
     ADVISOR_FIXTURES_DIR: process.env.ADVISOR_FIXTURES_DIR || path.resolve(__dirname, '../../../fixtures'),
+
+    // Groq Inference Client (Phase 4)
+    GROQ_API_KEY: process.env.GROQ_API_KEY || '',
+    GROQ_BASE_URL: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+    GROQ_MODEL: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    GROQ_FALLBACK_MODEL: process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b',
+    GROQ_TIMEOUT_MS: parseInt(process.env.GROQ_TIMEOUT_MS, 10) || 3500,
 };
