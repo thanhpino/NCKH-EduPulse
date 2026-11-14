@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1.0.0",
+  "contextStatus": "PARTIAL",
+  "isStale": false,
+  "generatedAt": "2026-11-14T08:15:00.000Z",
+  "missingReasons": [
+    "CURRICULUM_API_TIMEOUT",
+    "TRANSCRIPT_UNAVAILABLE"
+  ],
+  "staticContext": {
+    "pseudonymId": "STU_SESSION_p001",
+    "profileMetrics": {
+      "admissionYear": 2024,
+      "studyYears": 2,
+      "maxTrainingYears": 7,
+      "remainingMaxYears": 5,
+      "accumulatedCredits": 0,
+      "requiredCreditsToGraduate": 130,
+      "remainingCreditsToGraduate": 130,
+      "delayedSemesters": 0,
+      "gpa": null
+    },
+    "primaryPersona": "STANDARD_PROGRESS",
+    "personaTags": ["STANDARD_PROGRESS"],
+    "creditPolicy": {
+      "minCredits": 12,
+      "maxCredits": 20,
+      "currentEnrolledCredits": 3
+    },
+    "mustTakeCourses": [],
+    "enrolledCourses": [
+      {
+        "courseId": "CS201_N01",
+        "subjectCode": "CS201",
+        "courseName": "Cấu trúc Dữ liệu & Giải thuật",
+        "credits": 3,
+        "examSlot": "2027-01-10_MORNING",
+        "schedule": {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B101"
+        }
+      }
+    ]
+  },
+  "liveSnapshot": {
+    "fetchedAt": "2026-11-14T08:15:05.000Z",
+    "systemPhase": "PEAK_OPEN",
+    "coursesLive": [
+      {
+        "courseId": "CS501_N02",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "groupCode": "N02",
+        "credits": 3,
+        "enrolled": 90,
+        "maxSlots": 120,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 2,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 4,
+          "startPeriod": 4,
+          "endPeriod": 6,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C302"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.78,
+        "forecast": null
+      }
+    ]
+  }
+}
+

@@ -1,0 +1,152 @@
+{
+  "schemaVersion": "1.0.0",
+  "contextStatus": "READY",
+  "isStale": false,
+  "generatedAt": "2026-11-14T08:15:00.000Z",
+  "staticContext": {
+    "pseudonymId": "STU_SESSION_3c1b",
+    "profileMetrics": {
+      "admissionYear": 2022,
+      "studyYears": 4,
+      "maxTrainingYears": 7,
+      "remainingMaxYears": 3,
+      "accumulatedCredits": 118,
+      "requiredCreditsToGraduate": 130,
+      "remainingCreditsToGraduate": 12,
+      "delayedSemesters": 0,
+      "gpa": 3.05
+    },
+    "primaryPersona": "GRADUATING_SENIOR",
+    "personaTags": ["GRADUATING_SENIOR"],
+    "creditPolicy": {
+      "minCredits": 10,
+      "maxCredits": 20,
+      "currentEnrolledCredits": 6
+    },
+    "mustTakeCourses": [
+      {
+        "subjectCode": "CS1203",
+        "courseName": "Thực tập Doanh nghiệp & Đồ án",
+        "credits": 6,
+        "urgencyScore": 75,
+        "urgencyTags": ["GRADUATION_GATE", "CORE_CURRENT_TERM"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      },
+      {
+        "subjectCode": "CS1102",
+        "courseName": "Công nghệ Blockchain & Smart Contracts",
+        "credits": 3,
+        "urgencyScore": 20,
+        "urgencyTags": ["CORE_CURRENT_TERM"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      }
+    ],
+    "enrolledCourses": [
+      {
+        "courseId": "CS501_N02",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "credits": 3,
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 4,
+          "startPeriod": 4,
+          "endPeriod": 6,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C302"
+        }
+      },
+      {
+        "courseId": "SE402_N01",
+        "subjectCode": "SE402",
+        "courseName": "Kiến trúc Phần mềm & Microservices",
+        "credits": 3,
+        "examSlot": "2027-01-18_AFTERNOON",
+        "schedule": {
+          "dayOfWeek": 3,
+          "startPeriod": 7,
+          "endPeriod": 9,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B205"
+        }
+      }
+    ]
+  },
+  "liveSnapshot": {
+    "fetchedAt": "2026-11-14T08:15:05.000Z",
+    "systemPhase": "PEAK_OPEN",
+    "coursesLive": [
+      {
+        "courseId": "CS1203_N01",
+        "subjectCode": "CS1203",
+        "courseName": "Thực tập Doanh nghiệp & Đồ án",
+        "groupCode": "N01",
+        "credits": 6,
+        "enrolled": 140,
+        "maxSlots": 150,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 2,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": null,
+        "schedule": {
+          "dayOfWeek": 7,
+          "startPeriod": 1,
+          "endPeriod": 4,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS2",
+          "room": "D101"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.65,
+        "forecast": {
+          "enabled": true,
+          "sampleCount": 10,
+          "fillSlopePerTick": 0.8,
+          "estimatedSecondsToFullRange": [45, 75],
+          "confidence": "HIGH"
+        }
+      },
+      {
+        "courseId": "CS1102_N01",
+        "subjectCode": "CS1102",
+        "courseName": "Công nghệ Blockchain & Smart Contracts",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 45,
+        "maxSlots": 60,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-20_MORNING",
+        "schedule": {
+          "dayOfWeek": 5,
+          "startPeriod": 7,
+          "endPeriod": 9,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "A202"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.88,
+        "forecast": null
+      }
+    ]
+  }
+}
+
