@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path = require('path');
 
 module.exports = {
     PORT: parseInt(process.env.PORT, 10) || 3004,
@@ -11,4 +12,10 @@ module.exports = {
     MAX_BATCH_SIZE: parseInt(process.env.MAX_BATCH_SIZE, 10) || 200,
     DB_MAX_RETRIES: parseInt(process.env.DB_MAX_RETRIES, 10) || 10,
     DB_RETRY_DELAY_MS: parseInt(process.env.DB_RETRY_DELAY_MS, 10) || 2000,
+
+    // Academic Study Advisor (Modular Monolith)
+    CONTEXT_ENGINE_URL: process.env.CONTEXT_ENGINE_URL || process.env.GATEWAY_URL || 'http://traffic-gateway:3002',
+    INTERNAL_SERVICE_SECRET: process.env.INTERNAL_SERVICE_SECRET || 'edupulse-internal-dev-secret',
+    ADVISOR_USE_FIXTURES: process.env.ADVISOR_USE_FIXTURES === 'true',
+    ADVISOR_FIXTURES_DIR: process.env.ADVISOR_FIXTURES_DIR || path.resolve(__dirname, '../../../fixtures'),
 };
