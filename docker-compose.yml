@@ -162,9 +162,13 @@ services:
       - GATEWAY_URL=http://traffic-gateway:3002
       - PROBE_ENGINE_URL=http://probe-engine:3003
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-edupulse-internal-dev-secret}
+      - ADVISOR_USE_FIXTURES=${ADVISOR_USE_FIXTURES:-true}
+      - ADVISOR_FIXTURES_DIR=/app/fixtures
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
       - GROQ_FALLBACK_MODEL=${GROQ_FALLBACK_MODEL:-openai/gpt-oss-20b}
+    volumes:
+      - ./fixtures:/app/fixtures:ro
     depends_on:
       - postgres-advisor
       - traffic-gateway
@@ -221,6 +225,44 @@ services:
       - edupulse-net
     restart: unless-stopped
 
+  # ---- Monitoring (Prometheus + Grafana for all microservices) ----
+  prometheus:
+    image: mirror.gcr.io/prom/prometheus:v2.48.0
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - registry-service
+      - traffic-gateway
+      - probe-engine
+      - capacity-advisor
+      - alert-service
+      - mock-backend
+    networks:
+      - edupulse-net
+    restart: unless-stopped
+
+  grafana:
+    image: mirror.gcr.io/grafana/grafana:10.2.0
+    ports:
+      - "${GRAFANA_PORT:-3006}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - edupulse-net
+    restart: unless-stopped
+
 volumes:
   mongo-registry-data:
   mongo-alert-data:
@@ -228,6 +270,8 @@ volumes:
   redis-data:
   timescale-data:
   postgres-advisor-data:
+  prometheus-data:
+  grafana-data:
 
 networks:
   edupulse-net:

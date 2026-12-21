@@ -3,8 +3,10 @@ const express = require('express');
 const mongoose = require('mongoose');
 const axios = require('axios');
 const cors = require('cors');
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('alert-service');
 const PORT = process.env.PORT || 3005;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27018/edupulse-alerts';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -12,6 +14,7 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
 app.use(cors());
 app.use(express.json());
+app.use(prom.middleware);
 
 // ============================================
 // Alert Schema
@@ -64,6 +67,13 @@ function formatAlertMessage(alert) {
 
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'alert-service' });
+});
+
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(prom.render([
+        { name: 'edupulse_db_connected', help: 'MongoDB connection status (1=connected).', value: mongoose.connection.readyState === 1 ? 1 : 0 },
+    ]));
 });
 
 // Create an alert

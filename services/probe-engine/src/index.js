@@ -8,12 +8,23 @@ const { startDiscoveryLoop, stopDiscoveryLoop } = require('./services/discovery'
 
 const metricsRouter = require('./routes/metrics');
 const targetsRouter = require('./routes/targets');
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('probe-engine');
 const PORT = process.env.PORT || 3003;
 
 app.use(cors());
 app.use(express.json());
+app.use(prom.middleware);
+
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(prom.render([
+        { name: 'edupulse_db_connected', help: 'TimescaleDB connection status (1=connected).', value: isDbConnected() ? 1 : 0 },
+        { name: 'edupulse_probe_active_targets', help: 'Number of active monitored targets.', value: Array.isArray(targets) ? targets.length : 0 },
+    ]));
+});
 
 // Wire modular routes under / and /api
 app.use('/', metricsRouter);
