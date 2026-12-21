@@ -2,10 +2,13 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 require('dotenv').config();
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('registry-service');
 app.use(express.json());
 app.use(cors());
+app.use(prom.middleware);
 
 // --- Database Connection ---
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/edupulse-registry';
@@ -43,6 +46,13 @@ const Registration = mongoose.model('Registration', registrationSchema);
 // 1. Health Check
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'registry-service', timestamp: new Date() });
+});
+
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(prom.render([
+        { name: 'edupulse_db_connected', help: 'MongoDB connection status (1=connected).', value: mongoose.connection.readyState === 1 ? 1 : 0 },
+    ]));
 });
 
 // 2. Lấy danh sách khóa học (Dành cho Dashboard/Gateway)

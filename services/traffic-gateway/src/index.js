@@ -10,10 +10,13 @@ const config = require('./config');
 const proxyModule = require('./proxy');
 const fallbackModule = require('./fallback');
 const admissionModule = require('./admission');
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('traffic-gateway');
 app.use(cors());
 app.use(express.json());
+app.use(prom.middleware);
 
 // Initialize Redis client — fail-fast mode with offline queue disabled
 const redis = new Redis(config.REDIS_URL, {
@@ -54,6 +57,14 @@ try {
 fallback.startHealthCheckLoop();
 
 // ROUTES
+
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(prom.render([
+        { name: 'edupulse_db_connected', help: 'Redis connection status (1=connected).', value: fallback.isRedisAlive() ? 1 : 0 },
+        { name: 'edupulse_gateway_batch_size', help: 'Current Traffic Gateway admission batch size.', value: admission ? admission.getBatchSize() : config.BATCH_SIZE },
+    ]));
+});
 
 // 0. Get Courses List (Proxy to Mock Backend for Student UI)
 app.get('/api/courses', async (req, res) => {

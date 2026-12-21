@@ -3,14 +3,17 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const crypto = require('crypto');
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('mock-backend');
 const PORT = process.env.PORT || 3010;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/mock-registration';
 
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use(prom.middleware);
 
 // Mock Course Registration Schema
 // Intentionally simple — NO connection pooling,
@@ -45,6 +48,13 @@ const TestStudent = mongoose.model('TestStudent', testStudentSchema);
 // Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'mock-backend', timestamp: new Date().toISOString() });
+});
+
+app.get('/metrics', (req, res) => {
+  res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  res.send(prom.render([
+    { name: 'edupulse_db_connected', help: 'MongoDB connection status (1=connected).', value: mongoose.connection.readyState === 1 ? 1 : 0 },
+  ]));
 });
 
 // List courses

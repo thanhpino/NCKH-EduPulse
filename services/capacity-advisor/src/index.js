@@ -9,11 +9,13 @@ const {
     getAdvisorStatus,
 } = require('./advisor');
 const { createStudyAdvisorRouter } = require('./modules/academic-advisor/routes');
+const { metricsMiddleware, renderPrometheusMetrics } = require('./metrics');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(metricsMiddleware);
 app.use('/api/study-advisor', createStudyAdvisorRouter());
 
 // REST API Endpoints
@@ -34,6 +36,15 @@ app.get('/health', (req, res) => {
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
     });
+});
+
+// 1b. Prometheus Metrics Endpoint
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(renderPrometheusMetrics({
+        dbStatus: db.getStatus(),
+        advisorStatus: getAdvisorStatus(),
+    }));
 });
 
 // 2. Retrieve Decision History
