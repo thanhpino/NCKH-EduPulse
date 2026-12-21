@@ -8,15 +8,17 @@ const {
     stopAdvisorScheduler,
     getAdvisorStatus,
 } = require('./advisor');
+const { createStudyAdvisorRouter } = require('./modules/academic-advisor/routes');
+const { metricsMiddleware, renderPrometheusMetrics } = require('./metrics');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(metricsMiddleware);
+app.use('/api/study-advisor', createStudyAdvisorRouter());
 
-// ============================================
 // REST API Endpoints
-// ============================================
 
 // 1. Health & Status
 app.get('/health', (req, res) => {
@@ -36,6 +38,15 @@ app.get('/health', (req, res) => {
     });
 });
 
+// 1b. Prometheus Metrics Endpoint
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(renderPrometheusMetrics({
+        dbStatus: db.getStatus(),
+        advisorStatus: getAdvisorStatus(),
+    }));
+});
+
 // 2. Retrieve Decision History
 app.get('/api/advisor/decisions', async (req, res) => {
     try {
@@ -43,7 +54,7 @@ app.get('/api/advisor/decisions', async (req, res) => {
         const decisions = await db.getDecisions(limit);
         res.json(decisions);
     } catch (err) {
-        console.error('❌ Error fetching decisions:', err.message);
+        console.error(' Error fetching decisions:', err.message);
         res.status(500).json({ error: 'Failed to retrieve advisor decisions', details: err.message });
     }
 });
@@ -51,14 +62,14 @@ app.get('/api/advisor/decisions', async (req, res) => {
 // 3. Trigger Immediate Manual Analysis Tick (Fetches from probe-engine and updates gateway)
 app.post('/api/advisor/trigger', async (req, res) => {
     try {
-        console.log('⚡ [ADVISOR] Manual trigger requested via /api/advisor/trigger');
+        console.log(' [ADVISOR] Manual trigger requested via /api/advisor/trigger');
         const result = await runAdvisorLoop();
         res.json({
             message: 'Manual advisor analysis triggered',
             ...result,
         });
     } catch (err) {
-        console.error('❌ Error triggering advisor loop:', err.message);
+        console.error(' Error triggering advisor loop:', err.message);
         res.status(500).json({ error: 'Failed to trigger advisor loop', details: err.message });
     }
 });
@@ -70,7 +81,7 @@ app.post('/api/advisor/analyze', async (req, res) => {
         const result = await runAdvisorLoop({ providedMetrics: metricsData });
         res.json(result);
     } catch (err) {
-        console.error('❌ Error in /api/advisor/analyze:', err.message);
+        console.error(' Error in /api/advisor/analyze:', err.message);
         res.status(500).json({ error: 'Failed to analyze metrics', details: err.message });
     }
 });
@@ -80,9 +91,7 @@ app.get('/api/advisor/status', (req, res) => {
     res.json(getAdvisorStatus());
 });
 
-// ============================================
 // Server Lifecycle & Startup
-// ============================================
 let server = null;
 
 async function startServer() {
@@ -91,7 +100,7 @@ async function startServer() {
         try {
             await db.initDB();
         } catch (dbErr) {
-            console.warn('⚠️ [STARTUP] Running server in degraded mode (DB disconnected).');
+            console.warn(' [STARTUP] Running server in degraded mode (DB disconnected).');
         }
 
         // Start listening
@@ -122,12 +131,11 @@ async function gracefulShutdown(signal) {
             console.log('HTTP server closed.');
         });
     }
-
     try {
         await db.close();
         console.log('Database connections closed.');
     } catch (e) {
-        // ignore
+        // ingore
     }
 
     process.exit(0);

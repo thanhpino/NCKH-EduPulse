@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "1.0.0",
+  "contextStatus": "READY",
+  "isStale": false,
+  "generatedAt": "2026-11-14T08:15:00.000Z",
+  "staticContext": {
+    "pseudonymId": "STU_SESSION_6d09",
+    "profileMetrics": {
+      "admissionYear": 2023,
+      "studyYears": 3,
+      "maxTrainingYears": 7,
+      "remainingMaxYears": 4,
+      "accumulatedCredits": 88,
+      "requiredCreditsToGraduate": 130,
+      "remainingCreditsToGraduate": 42,
+      "delayedSemesters": 0,
+      "gpa": 2.95
+    },
+    "primaryPersona": "STANDARD_PROGRESS",
+    "personaTags": ["STANDARD_PROGRESS"],
+    "creditPolicy": {
+      "minCredits": 12,
+      "maxCredits": 18,
+      "currentEnrolledCredits": 15
+    },
+    "mustTakeCourses": [
+      {
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "credits": 3,
+        "urgencyScore": 40,
+        "urgencyTags": ["PREREQUISITE_BLOCKER"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": ["CS501L"],
+        "linkedLabRequired": true
+      },
+      {
+        "subjectCode": "CS801",
+        "courseName": "An toàn Bảo mật Hệ thống",
+        "credits": 4,
+        "urgencyScore": 20,
+        "urgencyTags": ["CORE_CURRENT_TERM"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      }
+    ],
+    "enrolledCourses": [
+      {
+        "courseId": "SE301_N01",
+        "subjectCode": "SE301",
+        "courseName": "Công nghệ Phần mềm",
+        "credits": 3,
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8],
+          "campus": "CS1",
+          "room": "A102"
+        }
+      },
+      {
+        "courseId": "SE302_N01",
+        "subjectCode": "SE302",
+        "courseName": "Kiểm thử Phần mềm",
+        "credits": 3,
+        "examSlot": "2027-01-17_MORNING",
+        "schedule": {
+          "dayOfWeek": 3,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS2",
+          "room": "D201"
+        }
+      }
+    ]
+  },
+  "liveSnapshot": {
+    "fetchedAt": "2026-11-14T08:15:05.000Z",
+    "systemPhase": "PEAK_OPEN",
+    "coursesLive": [
+      {
+        "courseId": "CS501_N01",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 60,
+        "maxSlots": 120,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": "CS501L_TH01",
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C301"
+        },
+        "conflictReport": {
+          "hasConflict": true,
+          "conflicts": [
+            {
+              "type": "EXAM_SLOT_OVERLAP",
+              "withCourseId": "SE301_N01",
+              "reason": "Không trùng tuần học (tuần 9-15 vs 1-8), nhưng trùng ca thi cuối kỳ 2027-01-15_MORNING với SE301_N01."
+            },
+            {
+              "type": "LINKED_LAB_CONFLICT",
+              "withCourseId": "CS501L_TH01",
+              "reason": "Tổ thực hành đi kèm CS501L_TH01 đã hết chỗ (40/40)."
+            }
+          ]
+        },
+        "loadBalancedWeight": 0,
+        "forecast": null
+      },
+      {
+        "courseId": "CS501_N02",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "groupCode": "N02",
+        "credits": 3,
+        "enrolled": 55,
+        "maxSlots": 120,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": "CS501L_TH02",
+        "examSlot": "2027-01-19_MORNING",
+        "schedule": {
+          "dayOfWeek": 3,
+          "startPeriod": 4,
+          "endPeriod": 6,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C302"
+        },
+        "conflictReport": {
+          "hasConflict": true,
+          "conflicts": [
+            {
+              "type": "CAMPUS_TRAVEL_CONFLICT",
+              "withCourseId": "SE302_N01",
+              "reason": "Tiết 4-6 tại CS1 sát ngay tiết 1-3 tại CS2 (0 tiết đệm để di chuyển giữa hai cơ sở)."
+            }
+          ]
+        },
+        "loadBalancedWeight": 0,
+        "forecast": null
+      },
+      {
+        "courseId": "CS801_N01",
+        "subjectCode": "CS801",
+        "courseName": "An toàn Bảo mật Hệ thống",
+        "groupCode": "N01",
+        "credits": 4,
+        "enrolled": 30,
+        "maxSlots": 60,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-22_AFTERNOON",
+        "schedule": {
+          "dayOfWeek": 6,
+          "startPeriod": 7,
+          "endPeriod": 10,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B304"
+        },
+        "conflictReport": {
+          "hasConflict": true,
+          "conflicts": [
+            {
+              "type": "CREDIT_LIMIT_EXCEEDED",
+              "withCourseId": null,
+              "reason": "Đăng ký thêm 4 tín chỉ sẽ nâng tổng tín chỉ lên 19, vượt trần tối đa 18 tín chỉ."
+            }
+          ]
+        },
+        "loadBalancedWeight": 0,
+        "forecast": null
+      }
+    ]
+  }
+}
+

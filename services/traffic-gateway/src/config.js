@@ -10,8 +10,9 @@ module.exports = {
     // Redis
     REDIS_URL: process.env.REDIS_URL || 'redis://redis-gateway:6379',
 
-    // Mock Backend
+    // Mock Backend & Capacity Advisor
     MOCK_BACKEND_URL: process.env.MOCK_BACKEND_URL || 'http://mock-backend:3010',
+    CAPACITY_ADVISOR_URL: process.env.CAPACITY_ADVISOR_URL || 'http://capacity-advisor:3004',
 
     // Batch Admission Control
     BATCH_SIZE: parseInt(process.env.BATCH_SIZE) || 50,

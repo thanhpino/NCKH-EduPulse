@@ -10,10 +10,13 @@ const config = require('./config');
 const proxyModule = require('./proxy');
 const fallbackModule = require('./fallback');
 const admissionModule = require('./admission');
+const { createPromMetrics } = require('./promMetrics');
 
 const app = express();
+const prom = createPromMetrics('traffic-gateway');
 app.use(cors());
 app.use(express.json());
+app.use(prom.middleware);
 
 // Initialize Redis client — fail-fast mode with offline queue disabled
 const redis = new Redis(config.REDIS_URL, {
@@ -54,6 +57,14 @@ try {
 fallback.startHealthCheckLoop();
 
 // ROUTES
+
+app.get('/metrics', (req, res) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(prom.render([
+        { name: 'edupulse_db_connected', help: 'Redis connection status (1=connected).', value: fallback.isRedisAlive() ? 1 : 0 },
+        { name: 'edupulse_gateway_batch_size', help: 'Current Traffic Gateway admission batch size.', value: admission ? admission.getBatchSize() : config.BATCH_SIZE },
+    ]));
+});
 
 // 0. Get Courses List (Proxy to Mock Backend for Student UI)
 app.get('/api/courses', async (req, res) => {
@@ -130,6 +141,32 @@ app.post('/api/login', async (req, res) => {
     } catch (err) {
         logger.error('Error proxying login to mock backend:', err.message);
         res.status(502).json({ error: 'Failed to connect to authentication service' });
+    }
+});
+
+// 0.8. Study Advisor Proxy -> Capacity Advisor (:3004)
+app.use('/api/study-advisor', async (req, res) => {
+    try {
+        const targetUrl = `${config.CAPACITY_ADVISOR_URL}/api/study-advisor${req.url}`;
+        const headers = { 'Content-Type': 'application/json' };
+        if (req.headers['x-student-id']) headers['x-student-id'] = req.headers['x-student-id'];
+        if (req.headers['x-student-name']) headers['x-student-name'] = req.headers['x-student-name'];
+
+        const fetchOptions = {
+            method: req.method,
+            headers,
+            signal: AbortSignal.timeout(6000),
+        };
+        if (req.method !== 'GET' && req.method !== 'HEAD' && req.body) {
+            fetchOptions.body = JSON.stringify(req.body);
+        }
+
+        const response = await fetch(targetUrl, fetchOptions);
+        const data = await response.json();
+        res.status(response.status).json(data);
+    } catch (err) {
+        logger.error('Error proxying study-advisor to capacity-advisor:', err.message);
+        res.status(502).json({ error: 'Study advisor service temporarily unavailable' });
     }
 });
 

@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edupulse.local/contracts/advisor-contract.v1.json",
+  "title": "EduPulse Study Advisor & Context Engine Interface Contract v1.0.0",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contextStatus",
+    "isStale",
+    "generatedAt",
+    "staticContext",
+    "liveSnapshot"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "contextStatus": {
+      "$ref": "#/$defs/ContextStatus"
+    },
+    "isStale": {
+      "type": "boolean"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "missingReasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "staticContext": {
+      "type": ["object", "null"],
+      "$ref": "#/$defs/StaticContext"
+    },
+    "liveSnapshot": {
+      "type": ["object", "null"],
+      "$ref": "#/$defs/LiveSnapshot"
+    }
+  },
+  "$defs": {
+    "InternalAuth": {
+      "description": "All /internal/* endpoints MUST require header X-Internal-Service-Token matching process.env.INTERNAL_SERVICE_SECRET",
+      "type": "object",
+      "required": ["X-Internal-Service-Token"],
+      "properties": {
+        "X-Internal-Service-Token": {
+          "type": "string",
+          "minLength": 16
+        }
+      }
+    },
+    "ContextStatus": {
+      "type": "string",
+      "enum": ["PENDING", "BUILDING", "READY", "PARTIAL", "FAILED", "STALE"]
+    },
+    "PrimaryPersona": {
+      "type": "string",
+      "enum": [
+        "CRITICAL_DELAYED",
+        "GRADUATING_SENIOR",
+        "EARLY_GRADUATION",
+        "STANDARD_PROGRESS"
+      ]
+    },
+    "UrgencyTag": {
+      "type": "string",
+      "enum": [
+        "RETAKE_MANDATORY",
+        "PREREQUISITE_BLOCKER",
+        "GRADUATION_GATE",
+        "CORE_CURRENT_TERM",
+        "ELECTIVE_FILLER"
+      ]
+    },
+    "SystemPhase": {
+      "type": "string",
+      "enum": ["PRE_REGISTRATION", "PEAK_OPEN", "POST_PEAK"]
+    },
+    "QueueMode": {
+      "type": "string",
+      "enum": ["PHASE_1_FIFO", "PHASE_2_OVERFLOW_QUEUE_X"]
+    },
+    "ActionType": {
+      "type": "string",
+      "enum": [
+        "DIRECT_REGISTER",
+        "JOIN_FIFO_QUEUE",
+        "JOIN_OVERFLOW_QUEUE_X",
+        "UNREGISTER"
+      ]
+    },
+    "IntentCode": {
+      "type": "string",
+      "enum": [
+        "ANALYZE_RETAKE_AND_BLOCKERS",
+        "ANALYZE_ROADMAP",
+        "OVERLOAD_AND_ACCELERATION_CHECK",
+        "BUILD_COMPACT_TIMETABLE",
+        "CHECK_SLOT_AND_QUEUE_STATUS",
+        "CHECK_GRADUATION_CREDITS"
+      ]
+    },
+    "IntentCategory": {
+      "type": "string",
+      "enum": [
+        "IN_SCOPE_ACADEMIC",
+        "AMBIGUOUS_IN_SCOPE",
+        "UNIVERSITY_OUT_OF_DATA",
+        "LIGHT_CHITCHAT",
+        "OFF_TOPIC",
+        "SENSITIVE_WELLBEING",
+        "SECURITY_INJECTION_OR_PRIVACY"
+      ]
+    },
+    "ConflictDetail": {
+      "type": "object",
+      "required": ["type", "reason"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "TIME_WEEK_OVERLAP",
+            "LINKED_LAB_CONFLICT",
+            "COREQUISITE_MISSING",
+            "EXAM_SLOT_OVERLAP",
+            "CAMPUS_TRAVEL_CONFLICT",
+            "CREDIT_LIMIT_EXCEEDED",
+            "ALREADY_ENROLLED"
+          ]
+        },
+        "withCourseId": { "type": ["string", "null"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "CourseSchedule": {
+      "type": "object",
+      "required": ["dayOfWeek", "startPeriod", "endPeriod", "weeks", "campus"],
+      "properties": {
+        "dayOfWeek": { "type": "integer", "minimum": 2, "maximum": 8 },
+        "startPeriod": { "type": "integer", "minimum": 1, "maximum": 15 },
+        "endPeriod": { "type": "integer", "minimum": 1, "maximum": 15 },
+        "weeks": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 20 }
+        },
+        "campus": { "type": "string" },
+        "room": { "type": "string" }
+      }
+    },
+    "StaticContext": {
+      "type": "object",
+      "required": [
+        "pseudonymId",
+        "profileMetrics",
+        "primaryPersona",
+        "personaTags",
+        "creditPolicy",
+        "mustTakeCourses",
+        "enrolledCourses"
+      ],
+      "properties": {
+        "pseudonymId": { "type": "string" },
+        "profileMetrics": {
+          "type": "object",
+          "required": [
+            "admissionYear",
+            "studyYears",
+            "maxTrainingYears",
+            "remainingMaxYears",
+            "accumulatedCredits",
+            "requiredCreditsToGraduate",
+            "remainingCreditsToGraduate",
+            "delayedSemesters"
+          ],
+          "properties": {
+            "admissionYear": { "type": "integer", "minimum": 2000 },
+            "studyYears": { "type": "number", "minimum": 0 },
+            "maxTrainingYears": { "type": "number", "minimum": 1 },
+            "remainingMaxYears": { "type": "number", "minimum": 0 },
+            "accumulatedCredits": { "type": "integer", "minimum": 0 },
+            "requiredCreditsToGraduate": { "type": "integer", "minimum": 1 },
+            "remainingCreditsToGraduate": { "type": "integer", "minimum": 0 },
+            "delayedSemesters": { "type": "integer", "minimum": 0 },
+            "gpa": { "type": ["number", "null"], "minimum": 0, "maximum": 4 }
+          }
+        },
+        "primaryPersona": { "$ref": "#/$defs/PrimaryPersona" },
+        "personaTags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "creditPolicy": {
+          "type": "object",
+          "required": ["minCredits", "maxCredits", "currentEnrolledCredits"],
+          "properties": {
+            "minCredits": { "type": "integer", "minimum": 0 },
+            "maxCredits": { "type": "integer", "minimum": 1 },
+            "currentEnrolledCredits": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "mustTakeCourses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "subjectCode",
+              "courseName",
+              "credits",
+              "urgencyScore",
+              "urgencyTags",
+              "coRequisites",
+              "linkedLabRequired"
+            ],
+            "properties": {
+              "subjectCode": { "type": "string" },
+              "courseName": { "type": "string" },
+              "credits": { "type": "integer", "minimum": 1 },
+              "urgencyScore": { "type": "integer", "minimum": 0 },
+              "urgencyTags": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/UrgencyTag" }
+              },
+              "studentHistory": {
+                "type": "string",
+                "enum": ["FAILED", "NOT_TAKEN", "PASSED", "UNKNOWN"]
+              },
+              "coRequisites": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "linkedLabRequired": { "type": "boolean" }
+            }
+          }
+        },
+        "enrolledCourses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["courseId", "subjectCode", "courseName", "credits", "schedule"],
+            "properties": {
+              "courseId": { "type": "string" },
+              "subjectCode": { "type": "string" },
+              "courseName": { "type": "string" },
+              "credits": { "type": "integer", "minimum": 1 },
+              "examSlot": { "type": ["string", "null"] },
+              "schedule": { "$ref": "#/$defs/CourseSchedule" }
+            }
+          }
+        }
+      }
+    },
+    "CourseForecast": {
+      "type": ["object", "null"],
+      "required": ["enabled", "sampleCount", "fillSlopePerTick", "estimatedSecondsToFullRange", "confidence"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "sampleCount": { "type": "integer", "minimum": 0 },
+        "fillSlopePerTick": { "type": "number" },
+        "estimatedSecondsToFullRange": {
+          "type": ["array", "null"],
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH"]
+        }
+      }
+    },
+    "LiveSnapshot": {
+      "type": "object",
+      "required": ["fetchedAt", "systemPhase", "coursesLive"],
+      "properties": {
+        "fetchedAt": { "type": "string", "format": "date-time" },
+        "systemPhase": { "$ref": "#/$defs/SystemPhase" },
+        "coursesLive": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "courseId",
+              "subjectCode",
+              "groupCode",
+              "enrolled",
+              "maxSlots",
+              "queueMode",
+              "fifoLength",
+              "estimatedQueueXRank",
+              "estimatedQueueXTotal",
+              "conflictReport",
+              "loadBalancedWeight",
+              "forecast"
+            ],
+            "properties": {
+              "courseId": { "type": "string" },
+              "subjectCode": { "type": "string" },
+              "courseName": { "type": "string" },
+              "groupCode": { "type": "string" },
+              "credits": { "type": "integer", "minimum": 1 },
+              "enrolled": { "type": "integer", "minimum": 0 },
+              "maxSlots": { "type": "integer", "minimum": 1 },
+              "queueMode": { "$ref": "#/$defs/QueueMode" },
+              "fifoLength": { "type": "integer", "minimum": 0 },
+              "estimatedQueueXRank": { "type": ["integer", "null"], "minimum": 1 },
+              "estimatedQueueXTotal": { "type": "integer", "minimum": 0 },
+              "linkedLabCourseId": { "type": ["string", "null"] },
+              "examSlot": { "type": ["string", "null"] },
+              "schedule": { "$ref": "#/$defs/CourseSchedule" },
+              "conflictReport": {
+                "type": "object",
+                "required": ["hasConflict", "conflicts"],
+                "properties": {
+                  "hasConflict": { "type": "boolean" },
+                  "conflicts": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/ConflictDetail" }
+                  }
+                }
+              },
+              "loadBalancedWeight": { "type": "number", "minimum": 0, "maximum": 1 },
+              "forecast": { "$ref": "#/$defs/CourseForecast" }
+            }
+          }
+        }
+      }
+    },
+    "HintChip": {
+      "type": "object",
+      "required": ["intentCode", "label"],
+      "properties": {
+        "intentCode": { "$ref": "#/$defs/IntentCode" },
+        "label": { "type": "string" },
+        "params": { "type": "object" }
+      }
+    },
+    "ProposedAction": {
+      "type": "object",
+      "required": ["actionId", "actionType", "courseId", "subjectCode", "label", "generatedAt"],
+      "properties": {
+        "actionId": { "type": "string" },
+        "actionType": { "$ref": "#/$defs/ActionType" },
+        "courseId": { "type": "string" },
+        "subjectCode": { "type": "string" },
+        "label": { "type": "string" },
+        "generatedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
+
