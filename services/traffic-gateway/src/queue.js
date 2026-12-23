@@ -31,6 +31,29 @@ module.exports = (redis, customConfig = {}, customTokenManager = null) => {
          */
         async enqueue(ticketId, courseId, metadata = {}, batchSize = null) {
             const queueKey = `${config.QUEUE_PREFIX}${courseId}`;
+            const studentId = metadata && metadata.studentId ? String(metadata.studentId).trim() : null;
+            const fifoTicketKey = studentId ? `edupulse:student_ticket:${studentId}:${courseId}` : null;
+
+            // EC-02 Idempotency for Phase 1 FIFO
+            if (fifoTicketKey) {
+                const existingRaw = await redis.get(fifoTicketKey);
+                if (existingRaw) {
+                    try {
+                        const existing = JSON.parse(existingRaw);
+                        const existingToken = await tokenManager.verify(existing.ticketId);
+                        const existingRank = await this.getPosition(existing.ticketId, courseId);
+                        if (existingToken || existingRank !== null) {
+                            return {
+                                ...existing,
+                                position: existingRank,
+                                idempotent: true,
+                            };
+                        }
+                    } catch (_) {
+                        // Fall through to issue new ticket
+                    }
+                }
+            }
 
             // Atomic Direct Admission via tokenManager's Lua Script
             const admitResult = await tokenManager.atomicAdmit(
@@ -42,7 +65,7 @@ module.exports = (redis, customConfig = {}, customTokenManager = null) => {
             );
 
             if (admitResult.admitted) {
-                return {
+                const responsePayload = {
                     admitted: true,
                     directAdmission: true,
                     status: config.TOKEN_STATUS.ACTIVE,
@@ -52,6 +75,10 @@ module.exports = (redis, customConfig = {}, customTokenManager = null) => {
                     activeCount: admitResult.activeCount,
                     message: 'Capacity available. Direct ACTIVE token granted.',
                 };
+                if (fifoTicketKey) {
+                    await redis.set(fifoTicketKey, JSON.stringify(responsePayload), 'EX', config.ACTIVE_TTL);
+                }
+                return responsePayload;
             }
 
             // Capacity full (>= BATCH_SIZE): add student to Redis Sorted Set (FIFO by timestamp)
@@ -68,7 +95,7 @@ module.exports = (redis, customConfig = {}, customTokenManager = null) => {
             const wavesNeeded = Math.ceil(position / config.BATCH_SIZE);
             const etaSeconds = wavesNeeded * config.ACTIVE_TTL;
 
-            return {
+            const waitingPayload = {
                 admitted: false,
                 directAdmission: false,
                 status: 'waiting',
@@ -79,6 +106,15 @@ module.exports = (redis, customConfig = {}, customTokenManager = null) => {
                 estimatedWaitSeconds: etaSeconds,
                 message: `You are #${position} in line for course ${courseId}. Estimated wait: ~${etaSeconds}s`,
             };
+            if (fifoTicketKey) {
+                await redis.set(
+                    fifoTicketKey,
+                    JSON.stringify(waitingPayload),
+                    'EX',
+                    config.PENDING_ENTRY_TTL + config.ACTIVE_TTL
+                );
+            }
+            return waitingPayload;
         },
 
         /**

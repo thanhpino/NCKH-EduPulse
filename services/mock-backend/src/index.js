@@ -3,6 +3,13 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const crypto = require('crypto');
+const {
+  DEFAULT_PASSWORD,
+  hashPassword,
+  sampleCourses,
+  sampleStudents,
+  sampleRegistrations,
+} = require('./seedData');
 
 const app = express();
 const PORT = process.env.PORT || 3010;
@@ -12,15 +19,25 @@ const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/mock-regis
 app.use(cors());
 app.use(express.json());
 
-// Mock Course Registration Schema
-// Intentionally simple — NO connection pooling,
-// NO caching, NO rate limiting
-
+// Course Schema (6-dimension conflict attributes + capacity)
 const courseSchema = new mongoose.Schema({
-  courseId: { type: String, required: true },
+  courseId: { type: String, required: true, unique: true },
+  subjectCode: { type: String, required: true },
+  groupCode: { type: String, default: 'N01' },
   courseName: { type: String, required: true },
+  credits: { type: Number, default: 3 },
   maxSlots: { type: Number, default: 40 },
   enrolled: { type: Number, default: 0 },
+  instructor: { type: String, default: '' },
+  room: { type: String, default: '' },
+  dayOfWeek: { type: Number, default: 2 },
+  periods: { type: [Number], default: [1, 2, 3] },
+  studyWeeks: { type: [Number], default: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+  campus: { type: String, default: 'TAN_PHONG' },
+  examSlot: { type: String, default: null },
+  prerequisites: { type: [String], default: [] },
+  coRequisites: { type: [String], default: [] },
+  linkedLabCourseId: { type: String, default: null },
 });
 
 const registrationSchema = new mongoose.Schema({
@@ -30,8 +47,19 @@ const registrationSchema = new mongoose.Schema({
 });
 
 const testStudentSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
+  studentId: { type: String, required: true, unique: true },
   passwordHash: { type: String, required: true },
+  fullName: { type: String, default: '' },
+  admissionYear: { type: Number, default: 2024 },
+  studyYears: { type: Number, default: 2 },
+  maxTrainingYears: { type: Number, default: 7 },
+  accumulatedCredits: { type: Number, default: 60 },
+  requiredCreditsToGraduate: { type: Number, default: 130 },
+  delayedSemesters: { type: Number, default: 0 },
+  gpa: { type: Number, default: null },
+  missingTranscript: { type: Boolean, default: false },
+  transcript: { type: mongoose.Schema.Types.Mixed, default: [] },
+  roadmap: { type: mongoose.Schema.Types.Mixed, default: [] },
 });
 // Compound unique index — đảm bảo 1 SV chỉ đăng ký 1 môn duy nhất 1 lần ở tầng DB (chống race condition)
 registrationSchema.index({ studentId: 1, courseId: 1 }, { unique: true });
@@ -57,45 +85,69 @@ app.get('/api/courses', async (req, res) => {
   }
 });
 
-// Register for a course
-// INTENTIONALLY SLOW — simulates unoptimized real-world system
+// Atomic Register for a course (EC-01)
 app.post('/api/register', async (req, res) => {
   try {
     const { studentId, courseId } = req.body;
 
-    // Intentional: no input validation, no duplicate check optimization
-    // Intentional: artificial delay to simulate slow DB
-    await new Promise(resolve => setTimeout(resolve, Math.random() * 100 + 50));
-
-    // Validate studentId
-    if (!studentId || studentId.trim() === '') {
+    if (!studentId || String(studentId).trim() === '') {
       return res.status(400).json({ error: 'Registration student ID is missing or blank' });
     }
-    if (!courseId || courseId.trim() === '') {
+    if (!courseId || String(courseId).trim() === '') {
       return res.status(400).json({ error: 'Registration course ID is missing or blank' });
     }
 
-    const course = await Course.findOne({ courseId });
-    if (!course) {
-      return res.status(404).json({ error: 'Course not found' });
+    const cleanStudentId = String(studentId).trim();
+    const cleanCourseId = String(courseId).trim();
+
+    // Check duplicate registration before incrementing slot
+    const existingReg = await Registration.findOne({ studentId: cleanStudentId, courseId: cleanCourseId });
+    if (existingReg) {
+      return res.status(409).json({ error: 'Student already registered for this course' });
     }
 
-    if (course.enrolled >= course.maxSlots) {
-      return res.status(409).json({ error: 'Course is full' });
+    // Atomic slot reservation: never allow enrolled > maxSlots
+    const updatedCourse = await Course.findOneAndUpdate(
+      { courseId: cleanCourseId, $expr: { $lt: ['$enrolled', '$maxSlots'] } },
+      { $inc: { enrolled: 1 } },
+      { new: true }
+    );
+
+    if (!updatedCourse) {
+      const existingCourse = await Course.findOne({ courseId: cleanCourseId });
+      if (!existingCourse) {
+        return res.status(404).json({ error: 'Course not found' });
+      }
+      return res.status(409).json({
+        error: 'Course is full',
+        code: 'course_full_overflow_available',
+        status: 'course_full',
+        courseId: existingCourse.courseId,
+        subjectCode: existingCourse.subjectCode,
+      });
     }
 
-    // Intentional race condition — no atomic update
-    course.enrolled += 1;
-    await course.save();
-
-    const registration = new Registration({ studentId, courseId });
-    await registration.save();
+    try {
+      const registration = new Registration({ studentId: cleanStudentId, courseId: cleanCourseId });
+      await registration.save();
+    } catch (regErr) {
+      // Rollback slot increment if duplicate race occurred
+      await Course.updateOne(
+        { courseId: cleanCourseId, enrolled: { $gt: 0 } },
+        { $inc: { enrolled: -1 } }
+      );
+      if (regErr.code === 11000) {
+        return res.status(409).json({ error: 'Student already registered for this course' });
+      }
+      throw regErr;
+    }
 
     res.status(201).json({
       message: 'Registration successful',
-      studentId,
-      courseId,
-      position: course.enrolled,
+      studentId: cleanStudentId,
+      courseId: cleanCourseId,
+      subjectCode: updatedCourse.subjectCode,
+      position: updatedCourse.enrolled,
     });
   } catch (err) {
     if (err.code === 11000) {
@@ -123,14 +175,17 @@ app.get('/api/registrations', async (req, res) => {
 // Unregister / Drop courses for a student
 app.delete('/api/unregister', async (req, res) => {
   try {
-    const { studentId, courseId } = req.body;
-    if (!studentId) {
-      return res.status(400).json({ error: 'studentId is required' });
+    const { studentId, courseId } = req.body || {};
+    if (typeof studentId !== 'string' || studentId.trim() === '') {
+      return res.status(400).json({ error: 'studentId is required and must be a non-empty string' });
     }
 
-    const filter = { studentId };
-    if (courseId) {
-      filter.courseId = courseId;
+    const filter = { studentId: studentId.trim() };
+    if (courseId !== undefined && courseId !== null && courseId !== '') {
+      if (typeof courseId !== 'string') {
+        return res.status(400).json({ error: 'courseId must be a string' });
+      }
+      filter.courseId = courseId.trim();
     }
 
     const regsToRemove = await Registration.find(filter);
@@ -157,90 +212,205 @@ app.delete('/api/unregister', async (req, res) => {
   }
 });
 
-// Seed 25 sample courses 
-const sampleCourses = [
-  { courseId: 'CS101', courseName: 'Nhập môn Lập trình', maxSlots: 120 },
-  { courseId: 'CS102', courseName: 'Kỹ thuật Lập trình', maxSlots: 100 },
-  { courseId: 'CS201', courseName: 'Cấu trúc Dữ liệu & Giải thuật', maxSlots: 80 },
-  { courseId: 'CS202', courseName: 'Lập trình Hướng đối tượng', maxSlots: 90 },
-  { courseId: 'CS301', courseName: 'Cơ sở Dữ liệu', maxSlots: 60 },
-  { courseId: 'CS302', courseName: 'Hệ Quản trị CSDL', maxSlots: 70 },
-  { courseId: 'CS401', courseName: 'Mạng Máy tính', maxSlots: 50 },
-  { courseId: 'CS402', courseName: 'Lập trình Mạng', maxSlots: 60 },
-  { courseId: 'CS501', courseName: 'Trí tuệ Nhân tạo', maxSlots: 40 },
-  { courseId: 'CS502', courseName: 'Học máy & Khai phá Dữ liệu', maxSlots: 50 },
-  { courseId: 'CS601', courseName: 'Phát triển Ứng dụng Web', maxSlots: 80 },
-  { courseId: 'CS602', courseName: 'Lập trình Thiết bị Di động', maxSlots: 75 },
-  { courseId: 'CS701', courseName: 'An toàn & Bảo mật Thông tin', maxSlots: 65 },
-  { courseId: 'CS702', courseName: 'Mã hóa & Ứng dụng', maxSlots: 55 },
-  { courseId: 'CS801', courseName: 'Kiến trúc Phần mềm', maxSlots: 50 },
-  { courseId: 'CS802', courseName: 'Kiểm thử & Đảm bảo Chất lượng PM', maxSlots: 60 },
-  { courseId: 'CS901', courseName: 'Điện toán Đám mây', maxSlots: 70 },
-  { courseId: 'CS902', courseName: 'Hệ thống Phân tán', maxSlots: 45 },
-  { courseId: 'CS1001', courseName: 'Lập trình Python Nâng cao', maxSlots: 85 },
-  { courseId: 'CS1002', courseName: 'Xử lý Ảnh & Thị giác Máy tính', maxSlots: 40 },
-  { courseId: 'CS1101', courseName: 'Xử lý Ngôn ngữ Tự nhiên', maxSlots: 50 },
-  { courseId: 'CS1102', courseName: 'Công nghệ Blockchain & Smart Contracts', maxSlots: 60 },
-  { courseId: 'CS1201', courseName: 'Quản lý Dự án Phần mềm', maxSlots: 90 },
-  { courseId: 'CS1202', courseName: 'Thiết kế Giao diện UI/UX', maxSlots: 100 },
-  { courseId: 'CS1203', courseName: 'Thực tập Doanh nghiệp & Đồ án', maxSlots: 150 },
-];
+async function resetAllSeedData(options = {}) {
+  const start = Date.now();
+  const extraCount = Math.max(0, Math.min(200, Number(options.extraTestStudents) || 0));
+  const extraStudents = [];
+  if (extraCount > 0) {
+    const defaultHash = hashPassword(DEFAULT_PASSWORD);
+    for (let i = 1; i <= extraCount; i += 1) {
+      extraStudents.push({
+        studentId: `529${String(i).padStart(5, '0')}`,
+        passwordHash: defaultHash,
+        fullName: `Test Student ${i} (STANDARD_PROGRESS)`,
+        admissionYear: 2024,
+        studyYears: 2,
+        maxTrainingYears: 7,
+        accumulatedCredits: 60,
+        requiredCreditsToGraduate: 130,
+        delayedSemesters: 0,
+        gpa: 2.85,
+        missingTranscript: false,
+        transcript: [
+          { subjectCode: 'CS101', status: 'PASSED', credits: 3 },
+          { subjectCode: 'CS201', status: 'PASSED', credits: 3 },
+        ],
+        roadmap: [],
+      });
+    }
+  }
+  const allStudents = [...sampleStudents, ...extraStudents];
+  await Promise.all([
+    Course.deleteMany({}),
+    Registration.deleteMany({}),
+    TestStudent.deleteMany({}),
+  ]);
+  await Promise.all([
+    Course.insertMany(sampleCourses),
+    TestStudent.insertMany(allStudents),
+    Registration.insertMany(sampleRegistrations),
+  ]);
+  return {
+    durationMs: Date.now() - start,
+    courses: sampleCourses.length,
+    students: allStudents.length,
+    registrations: sampleRegistrations.length,
+  };
+}
 
 app.post('/api/seed', async (req, res) => {
   try {
     await Course.deleteMany({});
     await Registration.deleteMany({});
     await Course.insertMany(sampleCourses);
-    res.json({ message: 'Seeded 25 courses successfully', count: sampleCourses.length });
+    await Registration.insertMany(sampleRegistrations);
+    res.json({ message: 'Seeded courses successfully', count: sampleCourses.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Populate testStudentSchema table with 4 test accounts
-// Passwords hashed directly inside the method
+// Admin reset-seed (< 1000ms)
+app.post('/api/admin/reset-seed', async (req, res) => {
+  try {
+    const summary = await resetAllSeedData({
+      extraTestStudents: req.body?.extraTestStudents,
+    });
+    res.json({
+      success: true,
+      message: 'Reset seed data completed',
+      ...summary,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin expand course slots atomically
+app.patch('/api/admin/courses/:courseId/slots', async (req, res) => {
+  try {
+    const { courseId } = req.params;
+    const { addSlots, maxSlots } = req.body || {};
+
+    if (addSlots !== undefined) {
+      const delta = Number(addSlots);
+      if (!Number.isInteger(delta) || delta === 0) {
+        return res.status(400).json({ error: 'addSlots must be a non-zero integer' });
+      }
+      const query = delta < 0
+        ? { courseId, $expr: { $gte: [{ $add: ['$maxSlots', delta] }, '$enrolled'] } }
+        : { courseId };
+      const updated = await Course.findOneAndUpdate(
+        query,
+        { $inc: { maxSlots: delta } },
+        { new: true }
+      );
+      if (!updated) {
+        const exists = await Course.findOne({ courseId });
+        if (!exists) return res.status(404).json({ error: 'Course not found' });
+        return res.status(409).json({ error: 'Cannot reduce maxSlots below enrolled count' });
+      }
+      return res.json({ success: true, course: updated });
+    }
+
+    if (maxSlots !== undefined) {
+      const targetMax = Number(maxSlots);
+      if (!Number.isInteger(targetMax) || targetMax < 1) {
+        return res.status(400).json({ error: 'maxSlots must be a positive integer' });
+      }
+      const updated = await Course.findOneAndUpdate(
+        { courseId, enrolled: { $lte: targetMax } },
+        { $set: { maxSlots: targetMax } },
+        { new: true }
+      );
+      if (!updated) {
+        const exists = await Course.findOne({ courseId });
+        if (!exists) return res.status(404).json({ error: 'Course not found' });
+        return res.status(409).json({ error: 'Cannot set maxSlots below enrolled count' });
+      }
+      return res.json({ success: true, course: updated });
+    }
+
+    return res.status(400).json({ error: 'Either addSlots or maxSlots is required' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Student academic profile for Context Engine
+app.get('/api/students/:studentId/profile', async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const student = await TestStudent.findOne({ studentId: String(studentId).trim() }, { __v: 0, passwordHash: 0 }).lean();
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const regs = await Registration.find({ studentId: student.studentId }).lean();
+    const courseIds = regs.map((r) => r.courseId);
+    const enrolledCourseDocs = courseIds.length > 0
+      ? await Course.find({ courseId: { $in: courseIds } }, { __v: 0 }).lean()
+      : [];
+
+    const enrolledCourses = enrolledCourseDocs.map((c) => ({
+      courseId: c.courseId,
+      subjectCode: c.subjectCode,
+      courseName: c.courseName,
+      credits: c.credits,
+      examSlot: c.examSlot || null,
+      schedule: {
+        dayOfWeek: c.dayOfWeek,
+        startPeriod: Math.min(...(c.periods || [1])),
+        endPeriod: Math.max(...(c.periods || [3])),
+        weeks: c.studyWeeks || [],
+        campus: c.campus || 'TAN_PHONG',
+        room: c.room || '',
+      },
+    }));
+
+    return res.json({
+      studentId: student.studentId,
+      fullName: student.fullName,
+      profileMetrics: {
+        admissionYear: student.admissionYear,
+        studyYears: student.studyYears,
+        maxTrainingYears: student.maxTrainingYears,
+        remainingMaxYears: Math.max(0, student.maxTrainingYears - student.studyYears),
+        accumulatedCredits: student.accumulatedCredits,
+        requiredCreditsToGraduate: student.requiredCreditsToGraduate,
+        remainingCreditsToGraduate: Math.max(0, student.requiredCreditsToGraduate - student.accumulatedCredits),
+        delayedSemesters: student.delayedSemesters,
+        gpa: student.gpa,
+      },
+      missingTranscript: Boolean(student.missingTranscript),
+      transcript: student.missingTranscript ? null : (student.transcript || []),
+      roadmap: student.missingTranscript ? null : (student.roadmap || []),
+      enrolledCourses,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Populate testStudentSchema table with Persona test accounts
 app.post('/api/seedtestStudents', async (req, res) => {
   try {
     await TestStudent.deleteMany({});
-
-    const testAccounts = [
-      { studentId: '52000001', password: 'Password123@' },
-      { studentId: '52000002', password: 'Password123@' },
-      { studentId: '52000003', password: 'Password123@' },
-      { studentId: '52000004', password: 'Password123@' },
-    ];
-
-    // Hash passwords directly inside the method using crypto SHA-256
-    const hashedAccounts = testAccounts.map((account) => {
-      const passwordHash = crypto
-        .createHash('sha256')
-        .update(account.password)
-        .digest('hex');
-
-      return {
-        studentId: account.studentId,
-        passwordHash,
-      };
-    });
-
-    await TestStudent.insertMany(hashedAccounts);
+    await TestStudent.insertMany(sampleStudents);
 
     res.status(201).json({
-      message: 'Populated testStudentSchema table with 4 test accounts successfully',
-      count: hashedAccounts.length,
-      accounts: testAccounts.map((acc, index) => ({
+      message: 'Populated testStudentSchema table with Persona test accounts successfully',
+      count: sampleStudents.length,
+      accounts: sampleStudents.map((acc) => ({
         studentId: acc.studentId,
-        plainPassword: acc.password,
-        passwordHash: hashedAccounts[index].passwordHash,
+        plainPassword: DEFAULT_PASSWORD,
+        passwordHash: acc.passwordHash,
       })),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-
-// app.post('/api/seed-students', seedStudentsHandler);
-// app.post('/api/students/seed', seedStudentsHandler);
 
 // Get all test students
 app.get('/api/test-students', async (req, res) => {
@@ -263,27 +433,10 @@ app.post('/api/login', async (req, res) => {
     // Auto-seed default test accounts if collection is currently empty
     const studentCount = await TestStudent.countDocuments();
     if (studentCount === 0) {
-      const defaultAccounts = [
-        { studentId: '52000001', password: 'Password123@' },
-        { studentId: '52000002', password: 'Password123@' },
-        { studentId: '52000003', password: 'Password123@' },
-        { studentId: '52000004', password: 'Password123@' },
-      ];
-      const seeded = defaultAccounts.map((acc) => ({
-        studentId: acc.studentId,
-        passwordHash: crypto
-          .createHash('sha256')
-          .update(acc.password)
-          .digest('hex'),
-      }));
-      await TestStudent.insertMany(seeded);
+      await TestStudent.insertMany(sampleStudents);
     }
 
-    // Hash inputted password directly inside the method using SHA-256
-    const passwordHash = crypto
-      .createHash('sha256')
-      .update(password)
-      .digest('hex');
+    const passwordHash = hashPassword(password);
 
     const student = await TestStudent.findOne({ studentId: String(studentId).trim() });
     if (!student || student.passwordHash !== passwordHash) {
@@ -382,17 +535,32 @@ mongoose
   .connect(MONGO_URI)
   .then(async () => {
     console.log('📦 Connected to MongoDB');
-    await Registration.syncIndexes();
+    await Promise.all([
+      Registration.syncIndexes(),
+      Course.syncIndexes(),
+      TestStudent.syncIndexes(),
+    ]);
     for (const c of sampleCourses) {
+      const { enrolled, ...meta } = c;
       await Course.updateOne(
         { courseId: c.courseId },
-        { $set: { maxSlots: c.maxSlots, courseName: c.courseName } },
+        { $set: meta, $setOnInsert: { enrolled: enrolled || 0 } },
         { upsert: true }
       );
     }
+    const existingStudents = await TestStudent.countDocuments();
+    if (existingStudents === 0) {
+      await TestStudent.insertMany(sampleStudents);
+      for (const reg of sampleRegistrations) {
+        await Registration.updateOne(
+          { studentId: reg.studentId, courseId: reg.courseId },
+          { $setOnInsert: reg },
+          { upsert: true }
+        );
+      }
+    }
     app.listen(PORT, () => {
       console.log(`🎯 Mock Backend running on port ${PORT}`);
-      console.log(`⚠️  This service is intentionally unoptimized for demo purposes`);
     });
   })
   .catch((err) => {

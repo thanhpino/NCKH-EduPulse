@@ -33,6 +33,7 @@ module.exports = (logger) => {
                     success: false,
                     status: response.status,
                     error: data.error || 'Registration failed',
+                    data,
                 };
             }
 

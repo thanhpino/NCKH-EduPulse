@@ -1,0 +1,11 @@
+{
+  "name": "edupulse-root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EduPulse Microservice Registration & Context-Aware Study Advisor",
+  "scripts": {
+    "validate:contracts": "node scripts/validate-advisor-contract.js",
+    "demo:phase2": "node scripts/setup-priority-demo.js --prefill",
+    "test:phase2": "node scripts/test-phase2-suite.js"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "1.0.0",
+  "contextStatus": "READY",
+  "isStale": false,
+  "generatedAt": "2026-11-14T08:15:00.000Z",
+  "staticContext": {
+    "pseudonymId": "STU_SESSION_8f2a",
+    "profileMetrics": {
+      "admissionYear": 2020,
+      "studyYears": 6,
+      "maxTrainingYears": 7,
+      "remainingMaxYears": 1,
+      "accumulatedCredits": 115,
+      "requiredCreditsToGraduate": 130,
+      "remainingCreditsToGraduate": 15,
+      "delayedSemesters": 2,
+      "gpa": 2.35
+    },
+    "primaryPersona": "CRITICAL_DELAYED",
+    "personaTags": ["CRITICAL_DELAYED", "GRADUATING_SENIOR"],
+    "creditPolicy": {
+      "minCredits": 10,
+      "maxCredits": 18,
+      "currentEnrolledCredits": 3
+    },
+    "mustTakeCourses": [
+      {
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "credits": 3,
+        "urgencyScore": 125,
+        "urgencyTags": ["RETAKE_MANDATORY", "PREREQUISITE_BLOCKER", "GRADUATION_GATE"],
+        "studentHistory": "FAILED",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      },
+      {
+        "subjectCode": "SE402",
+        "courseName": "Kiến trúc Phần mềm & Microservices",
+        "credits": 3,
+        "urgencyScore": 55,
+        "urgencyTags": ["GRADUATION_GATE", "CORE_CURRENT_TERM"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      }
+    ],
+    "enrolledCourses": [
+      {
+        "courseId": "SS201_N01",
+        "subjectCode": "SS201",
+        "courseName": "Pháp luật Đại cương",
+        "credits": 3,
+        "examSlot": "2027-01-12_MORNING",
+        "schedule": {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "A101"
+        }
+      }
+    ]
+  },
+  "liveSnapshot": {
+    "fetchedAt": "2026-11-14T08:15:05.000Z",
+    "systemPhase": "PEAK_OPEN",
+    "coursesLive": [
+      {
+        "courseId": "CS501_N01",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 120,
+        "maxSlots": 120,
+        "queueMode": "PHASE_2_OVERFLOW_QUEUE_X",
+        "fifoLength": 0,
+        "estimatedQueueXRank": 1,
+        "estimatedQueueXTotal": 8,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 6,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C304"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0,
+        "forecast": null
+      },
+      {
+        "courseId": "CS501_N02",
+        "subjectCode": "CS501",
+        "courseName": "Trí tuệ Nhân tạo",
+        "groupCode": "N02",
+        "credits": 3,
+        "enrolled": 96,
+        "maxSlots": 120,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 4,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-15_MORNING",
+        "schedule": {
+          "dayOfWeek": 4,
+          "startPeriod": 4,
+          "endPeriod": 6,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "C302"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.72,
+        "forecast": {
+          "enabled": true,
+          "sampleCount": 8,
+          "fillSlopePerTick": 1.2,
+          "estimatedSecondsToFullRange": [80, 120],
+          "confidence": "MEDIUM"
+        }
+      },
+      {
+        "courseId": "SE402_N01",
+        "subjectCode": "SE402",
+        "courseName": "Kiến trúc Phần mềm & Microservices",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 70,
+        "maxSlots": 120,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-18_AFTERNOON",
+        "schedule": {
+          "dayOfWeek": 3,
+          "startPeriod": 7,
+          "endPeriod": 9,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B205"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.85,
+        "forecast": null
+      }
+    ]
+  }
+}
+

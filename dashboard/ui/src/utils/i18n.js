@@ -83,10 +83,56 @@ export const COURSE_TRANSLATIONS = {
 
 export function translateCourseName(courseId, originalName, lang = 'vi') {
     if (lang === 'vi') return originalName;
+    const baseCode = String(courseId || '').split('_')[0];
     if (COURSE_TRANSLATIONS[courseId]?.name?.en) {
         return COURSE_TRANSLATIONS[courseId].name.en;
     }
+    if (COURSE_TRANSLATIONS[baseCode]?.name?.en) {
+        return COURSE_TRANSLATIONS[baseCode].name.en;
+    }
     return originalName;
+}
+
+export function translateCampus(campus, lang = 'vi') {
+    const map = {
+        TAN_PHONG: { vi: 'CS Tân Phong', en: 'Tan Phong' },
+        BAO_LOC: { vi: 'CS Bảo Lộc', en: 'Bao Loc' },
+        CS1: { vi: 'Cơ sở 1', en: 'Campus 1' },
+        CS2: { vi: 'Cơ sở 2', en: 'Campus 2' },
+    };
+    return map[campus]?.[lang] || campus || '';
+}
+
+export function formatCourseSchedule(course, lang = 'vi') {
+    if (!course) return '';
+    if (typeof course.schedule === 'string' && !course.dayOfWeek) {
+        return translateSchedule(course.schedule, lang);
+    }
+    const day = course.dayOfWeek || course.schedule?.dayOfWeek;
+    const periods = Array.isArray(course.periods)
+        ? course.periods
+        : course.schedule?.startPeriod
+          ? [course.schedule.startPeriod, course.schedule.endPeriod]
+          : null;
+    const weeks = Array.isArray(course.studyWeeks) ? course.studyWeeks : course.schedule?.weeks;
+    const room = course.room || course.schedule?.room || '';
+
+    const dayStr = day
+        ? lang === 'en'
+            ? (['', '', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day] || `D${day}`)
+            : day === 8
+              ? 'CN'
+              : `Thứ ${day}`
+        : '';
+    const periodStr = periods && periods.length > 0
+        ? (lang === 'en' ? `P${Math.min(...periods)}-${Math.max(...periods)}` : `Tiết ${Math.min(...periods)}-${Math.max(...periods)}`)
+        : '';
+    const weekStr = weeks && weeks.length > 0
+        ? (lang === 'en' ? `W${Math.min(...weeks)}-${Math.max(...weeks)}` : `Tuần ${Math.min(...weeks)}-${Math.max(...weeks)}`)
+        : '';
+    const roomStr = room ? `${lang === 'en' ? 'Room' : 'P.'} ${room}` : '';
+
+    return [periodStr, dayStr, roomStr, weekStr].filter(Boolean).join(', ');
 }
 
 export function translateSchedule(scheduleStr, lang = 'vi') {

@@ -101,14 +101,15 @@ export default function Login() {
     try {
       let res;
       try {
-        res = await fetch(`${BACKEND_URL}/api/login`, {
+        // Primary: call Traffic Gateway so login pre-warms Context Engine
+        res = await fetch(`${GATEWAY_URL}/api/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ studentId: mssv, password }),
         });
       } catch {
-        // Fallback to gateway if direct backend connection fails
-        res = await fetch(`${GATEWAY_URL}/api/login`, {
+        // Fallback to direct Mock Backend if gateway is unreachable
+        res = await fetch(`${BACKEND_URL}/api/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ studentId: mssv, password }),

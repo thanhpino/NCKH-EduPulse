@@ -47,7 +47,7 @@ export function useQueuePolling(ticketId, courseId, studentId, initialStatus, on
                     setStatus('course_full');
                     setPosition(null);
                     setEta(null);
-                    onStatusChange?.(courseId, 'course_full');
+                    onStatusChange?.(courseId, 'course_full', data);
                     return;
                 }
 
@@ -88,7 +88,7 @@ export function useQueuePolling(ticketId, courseId, studentId, initialStatus, on
                         if (regRes.status === 409 || errData?.error?.includes('full')) {
                             clearInterval(intervalRef.current);
                             setStatus('course_full');
-                            onStatusChange?.(courseId, 'course_full');
+                            onStatusChange?.(courseId, 'course_full', errData);
                         } else {
                             console.error(`[useQueuePolling] register failed for ${courseId}: ${regRes.status}`);
                         }

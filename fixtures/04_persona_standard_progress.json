@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "1.0.0",
+  "contextStatus": "READY",
+  "isStale": false,
+  "generatedAt": "2026-11-14T08:15:00.000Z",
+  "staticContext": {
+    "pseudonymId": "STU_SESSION_5e02",
+    "profileMetrics": {
+      "admissionYear": 2024,
+      "studyYears": 2,
+      "maxTrainingYears": 7,
+      "remainingMaxYears": 5,
+      "accumulatedCredits": 60,
+      "requiredCreditsToGraduate": 130,
+      "remainingCreditsToGraduate": 70,
+      "delayedSemesters": 0,
+      "gpa": 2.85
+    },
+    "primaryPersona": "STANDARD_PROGRESS",
+    "personaTags": ["STANDARD_PROGRESS"],
+    "creditPolicy": {
+      "minCredits": 12,
+      "maxCredits": 20,
+      "currentEnrolledCredits": 6
+    },
+    "mustTakeCourses": [
+      {
+        "subjectCode": "CS401",
+        "courseName": "Cơ sở Dữ liệu Phân tán",
+        "credits": 3,
+        "urgencyScore": 20,
+        "urgencyTags": ["CORE_CURRENT_TERM"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      },
+      {
+        "subjectCode": "CS1202",
+        "courseName": "Thiết kế Giao diện UI/UX",
+        "credits": 3,
+        "urgencyScore": 5,
+        "urgencyTags": ["ELECTIVE_FILLER"],
+        "studentHistory": "NOT_TAKEN",
+        "coRequisites": [],
+        "linkedLabRequired": false
+      }
+    ],
+    "enrolledCourses": [
+      {
+        "courseId": "CS201_N01",
+        "subjectCode": "CS201",
+        "courseName": "Cấu trúc Dữ liệu & Giải thuật",
+        "credits": 3,
+        "examSlot": "2027-01-10_MORNING",
+        "schedule": {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B101"
+        }
+      },
+      {
+        "courseId": "CS302_N01",
+        "subjectCode": "CS302",
+        "courseName": "Mạng Máy tính",
+        "credits": 3,
+        "examSlot": "2027-01-13_MORNING",
+        "schedule": {
+          "dayOfWeek": 4,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "B105"
+        }
+      }
+    ]
+  },
+  "liveSnapshot": {
+    "fetchedAt": "2026-11-14T08:15:05.000Z",
+    "systemPhase": "PRE_REGISTRATION",
+    "coursesLive": [
+      {
+        "courseId": "CS401_N01",
+        "subjectCode": "CS401",
+        "courseName": "Cơ sở Dữ liệu Phân tán",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 42,
+        "maxSlots": 80,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-17_MORNING",
+        "schedule": {
+          "dayOfWeek": 5,
+          "startPeriod": 1,
+          "endPeriod": 3,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "A301"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.78,
+        "forecast": null
+      },
+      {
+        "courseId": "CS1202_N01",
+        "subjectCode": "CS1202",
+        "courseName": "Thiết kế Giao diện UI/UX",
+        "groupCode": "N01",
+        "credits": 3,
+        "enrolled": 50,
+        "maxSlots": 100,
+        "queueMode": "PHASE_1_FIFO",
+        "fifoLength": 0,
+        "estimatedQueueXRank": null,
+        "estimatedQueueXTotal": 0,
+        "linkedLabCourseId": null,
+        "examSlot": "2027-01-21_AFTERNOON",
+        "schedule": {
+          "dayOfWeek": 3,
+          "startPeriod": 4,
+          "endPeriod": 6,
+          "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          "campus": "CS1",
+          "room": "D203"
+        },
+        "conflictReport": {
+          "hasConflict": false,
+          "conflicts": []
+        },
+        "loadBalancedWeight": 0.82,
+        "forecast": null
+      }
+    ]
+  }
+}
+

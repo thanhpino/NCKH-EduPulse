@@ -1,115 +1,170 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { useQueuePolling } from '../hooks/useQueuePolling';
 import StatusBadge from './StatusBadge';
 import {
     translateCourseName,
-    translateSchedule,
     translateInstructor,
-    translateGroupLabel
+    translateGroupLabel,
+    translateCampus,
+    formatCourseSchedule,
 } from '../utils/i18n';
 
 /**
  * CourseRow — Dòng môn học chuẩn giao diện Portal TDTU có Accordion chọn Ca/Nhóm học
- * Hỗ trợ đa ngôn ngữ Anh / Việt toàn diện.
+ * Hỗ trợ dữ liệu đa chiều thật từ API + Queue X + song ngữ Anh / Việt.
  */
-export default function CourseRow({ course, isSelected, onToggle, cartEntry, studentId, rowIndex, onStatusChange, onGroupChange, lang }) {
+const CourseRow = memo(function CourseRow({
+    course,
+    selectedCourseIds,
+    onToggleCourse,
+    cart,
+    queueXTicket,
+    studentId,
+    rowIndex,
+    onStatusChange,
+    onGroupChange,
+    lang,
+}) {
     const currentLang = lang || (typeof window !== 'undefined' ? localStorage.getItem('appLang') || 'vi' : 'vi');
 
+    const groups = Array.isArray(course.groups) && course.groups.length > 0
+        ? course.groups
+        : [{
+            courseId: course.courseId,
+            groupCode: course.groupCode || course.group || '01',
+            enrolled: course.enrolled ?? 0,
+            maxSlots: course.maxSlots ?? 40,
+            schedule: course.schedule,
+            dayOfWeek: course.dayOfWeek,
+            periods: course.periods,
+            studyWeeks: course.studyWeeks,
+            room: course.room,
+            campus: course.campus,
+            examSlot: course.examSlot,
+            linkedLabCourseId: course.linkedLabCourseId || course.linkedLabId || null,
+            instructor: course.instructor || 'TS. Nguyễn Văn A',
+            loadBalancedWeight: course.loadBalancedWeight ?? 1,
+        }];
+
+    // Find if any group of this subject is already registered or in cart
+    const registeredGroup = groups.find((g) => cart[g.courseId]?.status === 'DONE');
+    const activeCartGroup = registeredGroup || groups.find((g) => cart[g.courseId]);
+
+    const [selectedGroupId, setSelectedGroupId] = useState(
+        () => activeCartGroup?.courseId || groups[0].courseId
+    );
+    const [isExpanded, setIsExpanded] = useState(false);
+
+    useEffect(() => {
+        if (activeCartGroup && activeCartGroup.courseId !== selectedGroupId) {
+            setSelectedGroupId(activeCartGroup.courseId);
+        }
+    }, [activeCartGroup, selectedGroupId]);
+
+    const activeGroup = groups.find((g) => g.courseId === selectedGroupId) || groups[0];
+    const activeCartEntry = cart[activeGroup.courseId];
+
     const { status, position, eta } = useQueuePolling(
-        cartEntry?.ticketId ?? null,
-        course.courseId,
+        activeCartEntry?.ticketId ?? null,
+        activeGroup.courseId,
         studentId,
-        cartEntry?.status ?? null,
+        activeCartEntry?.status ?? null,
         onStatusChange
     );
 
-    const isFull = course.enrolled >= course.maxSlots;
-    const alreadyRegistered = status === 'DONE';
+    const isFull = Number(activeGroup.enrolled) >= Number(activeGroup.maxSlots);
+    const alreadyRegistered = status === 'DONE' || Boolean(registeredGroup);
+    const isSelected = Boolean(selectedCourseIds?.has(activeGroup.courseId));
 
-    // Toggle expansion for class group list sub-rows
-    const [isExpanded, setIsExpanded] = useState(false);
+    // Identify recommended group (highest loadBalancedWeight among non-full groups)
+    const availableGroups = groups.filter((g) => Number(g.enrolled) < Number(g.maxSlots));
+    const bestGroupId = availableGroups.length > 1
+        ? availableGroups.reduce((best, g) =>
+            (g.loadBalancedWeight ?? 0) > (best.loadBalancedWeight ?? 0) ? g : best
+        , availableGroups[0]).courseId
+        : null;
 
-    // Available class groups for this course (default 3 groups if not provided)
-    const groups = course.groups || [
-        {
-            group: '01',
-            schedule: course.schedule || '---012---, Thứ 2, Phòng C101, ---1234----9012345---',
-            instructor: course.instructor || 'TS. Nguyễn Văn A',
-        },
-        {
-            group: '02',
-            schedule: '---345---, Thứ 4, Phòng C202, ---1234567---12345---',
-            instructor: 'PGS. TS. Trương Minh Thành',
-        },
-        {
-            group: '03',
-            schedule: '---678---, Thứ 6, Phòng A301, ---123456--9012345---',
-            instructor: 'TS. Lê Văn Hoàng',
-        },
-    ];
-
-    const [selectedGroupCode, setSelectedGroupCode] = useState(course.group || '01');
-
-    // Notify parent on mount (initial group) and group change
-    const handleGroupChange = (groupCode) => {
-        setSelectedGroupCode(groupCode);
-        if (onGroupChange) onGroupChange(course.courseId, groupCode);
+    const handleGroupChange = (newCourseId, groupCode) => {
+        setSelectedGroupId(newCourseId);
+        onGroupChange?.(course.subjectCode || course.courseId, newCourseId, groupCode);
     };
 
-    // Notify parent of initial group on mount
-    useEffect(() => {
-        if (onGroupChange) onGroupChange(course.courseId, selectedGroupCode);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // Get active schedule & instructor matching selected group
-    const activeGroup = groups.find((g) => g.group === selectedGroupCode) || groups[0];
-
-    // Alternating background colors matching TDTU portal row styling
     const rowBg = isSelected
-        ? 'bg-[#FFF9C4]' // Light yellow highlight when selected
+        ? 'bg-[#FFF9C4]'
         : rowIndex % 2 === 0
             ? 'bg-white'
             : 'bg-[#FFFDF0]';
 
-    const displayCourseName = translateCourseName(course.courseId, course.courseName, currentLang);
-    const displaySchedule = translateSchedule(activeGroup.schedule, currentLang);
+    const subjectCode = course.subjectCode || course.courseId;
+    const displayCourseName = translateCourseName(subjectCode, course.courseName, currentLang);
+    const displaySchedule = formatCourseSchedule(activeGroup, currentLang);
     const displayInstructor = translateInstructor(activeGroup.instructor, currentLang);
+    const displayCampus = translateCampus(activeGroup.campus, currentLang);
+    const labId = activeGroup.linkedLabCourseId || activeGroup.linkedLabId;
+    const isRecommended = bestGroupId === activeGroup.courseId;
 
     return (
         <>
-            {/* Dòng môn học chính */}
             <tr className={`border-b border-[#E8DCDC] hover:bg-[#FFF9C4] transition-colors text-xs ${rowBg}`}>
                 {/* Checkbox */}
                 <td className="p-2 text-center border-r border-[#E8DCDC]">
                     <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={onToggle}
+                        onChange={() => onToggleCourse(activeGroup.courseId)}
                         disabled={alreadyRegistered}
                         className="accent-[#8C0000] cursor-pointer h-3.5 w-3.5"
                     />
                 </td>
 
                 {/* Mã MH */}
-                <td className="p-2 font-mono font-medium text-gray-800 border-r border-[#E8DCDC]">{course.courseId}</td>
+                <td className="p-2 font-mono font-medium text-gray-800 border-r border-[#E8DCDC]">
+                    <div>{activeGroup.courseId}</div>
+                    {subjectCode !== activeGroup.courseId ? (
+                        <div className="text-[10px] text-gray-400">{subjectCode}</div>
+                    ) : null}
+                </td>
 
-                {/* Môn học & Nút mũi tên mở danh sách nhóm ca học */}
+                {/* Môn học & Nút mở danh sách nhóm */}
                 <td className="p-2 font-medium text-gray-900 border-r border-[#E8DCDC]">
                     <div className="flex items-center justify-between gap-2">
-                        <span>{displayCourseName}</span>
+                        <div className="space-y-0.5">
+                            <div>{displayCourseName}</div>
+                            <div className="flex flex-wrap gap-1">
+                                {displayCampus ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-normal">
+                                        📍 {displayCampus}
+                                    </span>
+                                ) : null}
+                                {activeGroup.examSlot ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-mono font-normal">
+                                        📝 {activeGroup.examSlot}
+                                    </span>
+                                ) : null}
+                                {labId ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-normal">
+                                        🧪 {currentLang === 'en' ? `Lab: ${labId}` : `Kèm TH: ${labId}`}
+                                    </span>
+                                ) : null}
+                                {isRecommended ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                                        ✨ {currentLang === 'en' ? 'Low load · Recommended' : 'Ít đông · Khuyến nghị'}
+                                    </span>
+                                ) : null}
+                            </div>
+                        </div>
 
-                        {/* Button Mũi tên xuống để mở list nhóm (đẩy các môn dưới xuống) */}
                         <button
                             type="button"
                             onClick={() => setIsExpanded(!isExpanded)}
-                            className={`flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded border transition-all shrink-0 cursor-pointer ${isExpanded
-                                ? 'bg-[#8C0000] text-white border-[#8C0000] shadow-sm'
-                                : 'bg-amber-100/90 hover:bg-amber-200 text-amber-900 border-amber-300 shadow-2xs'
-                                }`}
+                            className={`flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded border transition-all shrink-0 cursor-pointer ${
+                                isExpanded
+                                    ? 'bg-[#8C0000] text-white border-[#8C0000] shadow-sm'
+                                    : 'bg-amber-100/90 hover:bg-amber-200 text-amber-900 border-amber-300 shadow-2xs'
+                            }`}
                             title={currentLang === 'en' ? 'Click to view class section schedules and select group' : 'Bấm để xem lịch các ca học và chọn nhóm'}
                         >
-                            <span>{translateGroupLabel(activeGroup.group, currentLang)}</span>
+                            <span>{translateGroupLabel(activeGroup.groupCode, currentLang)}</span>
                             <svg
                                 className={`w-3.5 h-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                                 fill="none"
@@ -125,90 +180,116 @@ export default function CourseRow({ course, isSelected, onToggle, cartEntry, stu
                 {/* Số TC */}
                 <td className="p-2 text-center text-gray-700 font-mono border-r border-[#E8DCDC]">{course.credits || 3}</td>
 
-                {/* Sĩ số SL/Tối đa */}
-                <td className="p-2 text-center font-mono font-bold border-r border-[#E8DCDC]">
-                    <span className={isFull ? 'text-[#D32F2F]' : 'text-[#1976D2]'}>
-                        {course.enrolled}/{course.maxSlots}
-                    </span>
+                {/* Sĩ số SL/Tối đa + Pha hàng đợi */}
+                <td className="p-2 text-center font-mono border-r border-[#E8DCDC]">
+                    <div className={`font-bold ${isFull ? 'text-[#D32F2F]' : 'text-[#1976D2]'}`}>
+                        {activeGroup.enrolled}/{activeGroup.maxSlots}
+                    </div>
+                    <div className="mt-0.5">
+                        <span
+                            className={`inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${
+                                isFull
+                                    ? 'bg-purple-100 text-purple-800 border-purple-300'
+                                    : 'bg-sky-50 text-sky-700 border-sky-200'
+                            }`}
+                        >
+                            {isFull
+                                ? (currentLang === 'en' ? 'Phase 2: Queue X' : 'Pha 2: Queue X')
+                                : (currentLang === 'en' ? 'Phase 1: FIFO' : 'Pha 1: FIFO')}
+                        </span>
+                    </div>
                 </td>
 
-                {/* Lịch học (Cập nhật theo Nhóm/Ca đã chọn) */}
+                {/* Lịch học */}
                 <td className="p-2 text-gray-700 font-mono text-[11px] border-r border-[#E8DCDC]">
                     <span className="font-semibold text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 mr-1 text-[10px]">
-                        {currentLang === 'en' ? `G${activeGroup.group}` : `N${activeGroup.group}`}
+                        {activeGroup.groupCode}
                     </span>
                     {displaySchedule}
                 </td>
 
-                {/* Tên Giảng viên (Cập nhật theo Nhóm/Ca đã chọn) */}
+                {/* Giảng viên */}
                 <td className="p-2 text-gray-700 border-r border-[#E8DCDC]">
                     {displayInstructor}
                 </td>
 
-                {/* Status Badge Column */}
+                {/* Trạng thái */}
                 <td className="p-2">
-                    <StatusBadge status={status} position={position} eta={eta} lang={currentLang} />
+                    <StatusBadge
+                        status={status}
+                        position={position}
+                        eta={eta}
+                        queueXTicket={queueXTicket}
+                        lang={currentLang}
+                    />
                 </td>
             </tr>
 
-            {/* Dòng các Nhóm / Ca học (TÔNG MÀU ĐỎ MẬN TDTU SÁNG MƯỢT) */}
             {isExpanded &&
                 groups.map((g) => {
-                    const isThisGroupSelected = selectedGroupCode === g.group;
-                    const groupScheduleTrans = translateSchedule(g.schedule, currentLang);
-                    const groupInstructorTrans = translateInstructor(g.instructor, currentLang);
+                    const isThisGroupSelected = selectedGroupId === g.courseId;
+                    const gFull = Number(g.enrolled) >= Number(g.maxSlots);
+                    const gSchedule = formatCourseSchedule(g, currentLang);
+                    const gInstructor = translateInstructor(g.instructor, currentLang);
+                    const gCampus = translateCampus(g.campus, currentLang);
+                    const gRec = bestGroupId === g.courseId;
 
                     return (
                         <tr
-                            key={g.group}
+                            key={g.courseId}
                             onClick={() => {
                                 if (!alreadyRegistered) {
-                                    handleGroupChange(g.group);
-                                    if (!isSelected) onToggle();
+                                    handleGroupChange(g.courseId, g.groupCode);
+                                    if (!selectedCourseIds?.has(g.courseId)) {
+                                        onToggleCourse(g.courseId, activeGroup.courseId);
+                                    }
                                 }
                             }}
-                            className={`border-b text-xs transition-all cursor-pointer ${isThisGroupSelected
-                                ? 'bg-[#FCD8D8] text-[#8C0000] font-semibold border-l-4 border-l-[#8C0000] border-b-rose-300'
-                                : 'bg-[#FFF5F5] hover:bg-[#FDE8E8] text-gray-800 border-b-rose-200/80'
-                                } ${alreadyRegistered ? 'opacity-60 cursor-not-allowed' : ''}`}
+                            className={`border-b text-xs transition-all cursor-pointer ${
+                                isThisGroupSelected
+                                    ? 'bg-[#FCD8D8] text-[#8C0000] font-semibold border-l-4 border-l-[#8C0000] border-b-rose-300'
+                                    : 'bg-[#FFF5F5] hover:bg-[#FDE8E8] text-gray-800 border-b-rose-200/80'
+                            } ${alreadyRegistered ? 'opacity-60 cursor-not-allowed' : ''}`}
                         >
-                            {/* 1. Gộp cột Chọn + Mã MH + Môn Học (colSpan 3) */}
                             <td colSpan={3} className="p-2 border-r border-rose-200/70">
-                                <div className="flex items-center space-x-2 pl-3">
+                                <div className="flex items-center flex-wrap gap-2 pl-3">
                                     <span className="text-[#8C0000] font-bold text-xs">↳</span>
                                     <input
                                         type="radio"
-                                        name={`group-${course.courseId}`}
+                                        name={`group-${subjectCode}`}
                                         checked={isThisGroupSelected}
-                                        onChange={() => handleGroupChange(g.group)}
+                                        onChange={() => handleGroupChange(g.courseId, g.groupCode)}
                                         disabled={alreadyRegistered}
                                         className="accent-[#8C0000] cursor-pointer h-3.5 w-3.5"
                                     />
                                     <span className={`font-mono text-xs ${isThisGroupSelected ? 'font-bold text-[#8C0000]' : 'text-gray-800'}`}>
-                                        {translateGroupLabel(g.group, currentLang)}
+                                        {g.courseId} ({translateGroupLabel(g.groupCode, currentLang)})
                                     </span>
-                                    {isThisGroupSelected && (
-                                        <span className="bg-[#8C0000] text-white text-[10px] font-bold px-1.5 py-0.2 rounded shadow-2xs">
-                                            {currentLang === 'en' ? 'SELECTING' : 'ĐANG CHỌN'}
+                                    {gRec ? (
+                                        <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.2 rounded border border-emerald-300">
+                                            ✨ {currentLang === 'en' ? 'Recommended' : 'Khuyến nghị'}
                                         </span>
-                                    )}
+                                    ) : null}
+                                    {gFull ? (
+                                        <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-1.5 py-0.2 rounded border border-purple-300">
+                                            Queue X
+                                        </span>
+                                    ) : null}
                                 </div>
                             </td>
 
-                            {/* 2. Gộp cột Số TC + Sĩ Số + Lịch Học (colSpan 3) */}
                             <td colSpan={3} className="p-2 font-mono text-[11px] border-r border-rose-200/70">
-                                <span className="font-semibold text-[#8C0000] bg-rose-100 px-1 py-0.5 rounded border border-rose-300 mr-1.5 text-[10px]">
-                                    {currentLang === 'en' ? `G${g.group}` : `N${g.group}`}
+                                <span className={`font-bold mr-2 ${gFull ? 'text-red-600' : 'text-blue-700'}`}>
+                                    [{g.enrolled}/{g.maxSlots}]
                                 </span>
                                 <span className={isThisGroupSelected ? 'text-gray-900 font-semibold' : 'text-gray-700'}>
-                                    {groupScheduleTrans}
+                                    {gSchedule} {gCampus ? `· ${gCampus}` : ''}
                                 </span>
                             </td>
 
-                            {/* 3. Gộp cột Tên Giảng Viên + Trạng Thái (colSpan 2) */}
                             <td colSpan={2} className="p-2 text-gray-800">
                                 <span className={isThisGroupSelected ? 'text-[#8C0000] font-bold' : 'text-gray-700'}>
-                                    {groupInstructorTrans}
+                                    {gInstructor}
                                 </span>
                             </td>
                         </tr>
@@ -216,4 +297,6 @@ export default function CourseRow({ course, isSelected, onToggle, cartEntry, stu
                 })}
         </>
     );
-}
+});
+
+export default CourseRow;

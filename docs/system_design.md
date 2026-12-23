@@ -203,3 +203,24 @@ $$\text{Admission Rate}_{t+1} = \mathcal{F}(\text{Admission Rate}_t, \text{Laten
 - **Cách ly tài nguyên (Docker Containerization):**  
   Mỗi phân hệ chạy trong container riêng biệt, giới hạn bộ nhớ và CPU, loại trừ hoàn toàn rủi ro một phân hệ bị quá tải làm treo cả máy chủ.
 
+---
+
+## 7. Kiến trúc Phase 2: Context Engine, Hàng đợi 2 Pha & Dynamic Dispatcher
+
+### 7.1. Deterministic Context Engine & Ma trận xung đột 6 chiều
+- **Zero-LLM Classification (`academicRules.js`, `contextEngine.js`):** Phân loại sinh viên theo thứ tự ưu tiên `CRITICAL_DELAYED > GRADUATING_SENIOR > EARLY_GRADUATION > STANDARD_PROGRESS` và tính `urgencyScore` cộng dồn hoàn toàn tất định.
+- **Redis Cache & Single-Flight Lock (EC-09):** Lưu cache `advisor:static_ctx:{studentId}` (TTL 300s), dùng khóa `edupulse:lock:ctx:{studentId}` (`SET NX PX 5000`) trả trạng thái `BUILDING` nếu tiến trình khác đang tính quá 600ms; tự động `DEL` ngay khi đăng ký/hủy môn.
+- **Extended Conflict Matrix (`conflictMatrix.js`):** Kiểm tra 6 chiều (`TIME_WEEK_OVERLAP`, `CAMPUS_TRAVEL_CONFLICT`, `EXAM_SLOT_OVERLAP`, `LINKED_LAB_CONFLICT`, `COREQUISITE_MISSING`, `CREDIT_LIMIT_EXCEEDED`, `ALREADY_ENROLLED`).
+
+### 7.2. Hàng đợi 2 Pha (FIFO + Queue X) & Dynamic Dispatcher
+- **Pha 1 (`enrolled < maxSlots`):** Hàng đợi FIFO công bằng qua `queue.js` + `admission.js` và cập nhật slot nguyên tử `Course.findOneAndUpdate(..., $expr: { $lt: ['$enrolled', '$maxSlots'] })` trên MongoDB (EC-01).
+- **Pha 2 (`enrolled >= maxSlots` — `queueX.js`):** Xếp hạng trên Redis ZSET `edupulse:queue_x:{subjectCode}` bằng `SeniorityScore` 15 chữ số (`P + D + Y + C + S`), đảm bảo idempotency khi bấm đúp (EC-02) và tự rút khi đăng ký thành công nhóm khác (EC-03).
+- **Dynamic Dispatcher & Anti-Herd (`olsForecast.js`):** Khi Admin mở thêm slot Lớp Y (`expand-and-dispatch`), hệ thống kiểm tra lại điều kiện qua `conflictMatrix.js` (giữ nguyên hạng nếu dính EC-04/EC-05) và xả tuần tự từng chunk `<= gatewayBatchSize` (EC-07). Dự báo OLS trả `null` khi `n < 5` hoặc `slope <= 0` (EC-08), vẫn tính `loadBalancedWeight` ổn định qua `effectiveHeadroom`.
+
+### 7.3. Kết quả Benchmark thực đo (`docs/benchmark-results.json`, mode: `in-process-http`)
+| Chỉ số kiểm thử | Kết quả đo thực tế | Ghi chú |
+| :--- | :--- | :--- |
+| Context Engine HTTP Latency (30 lượt) | **P50: 1.136ms · P95: 2.935ms · P99: 3.981ms** | Đạt mục tiêu `< 15ms` |
+| Burst Concurrency 200 requests (còn 5 slot) | **5 trúng tuyển · 195 Queue X · 0 vượt sĩ số** | `660.89ms` (`302.62 req/s`), 0% lỗi |
+| Dynamic Dispatcher (`+25` slots, `batchSize = 10`) | **3 batch `[10, 10, 5]` trong `52ms`** | Giữ nguyên hạng #1 cho SV bị skip EC-04 |
+

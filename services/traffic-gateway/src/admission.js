@@ -1,6 +1,16 @@
 // services/traffic-gateway/src/admission.js
 
-const config = require('./config');
+let config;
+try {
+    config = require('./config');
+} catch (_) {
+    config = {
+        BATCH_SIZE: parseInt(process.env.BATCH_SIZE) || 50,
+        TOKEN_STATUS: { PENDING_ENTRY: 'PENDING_ENTRY', ACTIVE: 'ACTIVE' },
+        COURSES_SET_KEY: 'edupulse:courses:active',
+        ADMISSION_INTERVAL: parseInt(process.env.ADMISSION_INTERVAL) || 2000,
+    };
+}
 const { TOKEN_STATUS } = config;
 
 module.exports = (redis, queue, token, logger = console) => {
@@ -90,6 +100,30 @@ module.exports = (redis, queue, token, logger = console) => {
         currentBatchSize = newSize;
     }
 
+    /**
+     * Execute an array of tasks sequentially in chunks <= currentBatchSize (EC-07).
+     */
+    async function dispatchInBatches(items = [], workerFn, pacingDelayMs = 30, batchSizeOverride = null) {
+        const effectiveBatchSize = Math.max(1, Number(batchSizeOverride || currentBatchSize || 10));
+        const chunks = [];
+        for (let i = 0; i < items.length; i += effectiveBatchSize) {
+            chunks.push(items.slice(i, i + effectiveBatchSize));
+        }
+
+        const results = [];
+        const batchSizes = [];
+        for (let i = 0; i < chunks.length; i += 1) {
+            const chunk = chunks[i];
+            batchSizes.push(chunk.length);
+            const chunkRes = await Promise.all(chunk.map(workerFn));
+            results.push(...chunkRes);
+            if (i < chunks.length - 1 && pacingDelayMs > 0) {
+                await new Promise((resolve) => setTimeout(resolve, pacingDelayMs));
+            }
+        }
+        return { batchesExecuted: chunks.length, batchSizes, gatewayBatchSize: effectiveBatchSize, results };
+    }
+
     return {
         admitBatch,
         admitAllCourses,
@@ -99,5 +133,6 @@ module.exports = (redis, queue, token, logger = console) => {
         stopAdmissionLoop,
         setBatchSize,
         getBatchSize: () => currentBatchSize,
+        dispatchInBatches,
     };
 };
